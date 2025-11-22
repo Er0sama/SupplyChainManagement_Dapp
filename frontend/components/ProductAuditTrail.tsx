@@ -5,7 +5,7 @@ import { Search, Clock, User, ArrowRightLeft, ShoppingBag, Package as PackageIco
 import * as contract from '@/lib/contract';
 
 interface AuditEvent {
-  type: 'ProductRegistered' | 'OwnershipTransferred' | 'ProductPurchased';
+  type: 'ProductRegistered' | 'ProductOwnershipTransferred' | 'ProductPurchased';
   productId: string;
   timestamp: string;
   from?: string;
@@ -36,9 +36,20 @@ export default function ProductAuditTrail() {
       const allEvents: AuditEvent[] = [];
       const prodId = parseInt(productId);
 
-      // Get ProductRegistered events
+      // Get current block number
+      const currentBlock = await provider.getBlockNumber();
+      // Look back 50,000 blocks (approximately 1-2 days on Polygon Amoy)
+      // Even with indexed productId, querying from block 0 can timeout on public RPCs
+      const fromBlock = Math.max(0, currentBlock - 50000);
+
+      console.log(`Searching events from block ${fromBlock} to ${currentBlock}`);
+
+      // productId is now indexed! We can filter directly on the blockchain
+      // This is much more efficient than fetching all events
+
+      // Get ProductRegistered events - filter by indexed productId
       const registeredFilter = contractInstance.filters.ProductRegistered(prodId);
-      const registeredEvents = await contractInstance.queryFilter(registeredFilter, 0, 'latest');
+      const registeredEvents = await contractInstance.queryFilter(registeredFilter, fromBlock, 'latest');
 
       for (const event of registeredEvents) {
         if ('args' in event) {
@@ -55,15 +66,15 @@ export default function ProductAuditTrail() {
         }
       }
 
-      // Get OwnershipTransferred events (has 4 args: productId, from, to, timestamp)
-      const ownershipFilter = contractInstance.filters.OwnershipTransferred(prodId);
-      const ownershipEvents = await contractInstance.queryFilter(ownershipFilter, 0, 'latest');
+      // Get ProductOwnershipTransferred events - filter by indexed productId
+      const ownershipFilter = contractInstance.filters.ProductOwnershipTransferred(prodId);
+      const ownershipEvents = await contractInstance.queryFilter(ownershipFilter, fromBlock, 'latest');
 
       for (const event of ownershipEvents) {
         if ('args' in event) {
           const block = await provider.getBlock(event.blockNumber);
           allEvents.push({
-            type: 'OwnershipTransferred',
+            type: 'ProductOwnershipTransferred',
             productId: event.args[0].toString(),
             from: event.args[1],
             to: event.args[2],
@@ -74,9 +85,9 @@ export default function ProductAuditTrail() {
         }
       }
 
-      // Get ProductPurchased events
+      // Get ProductPurchased events - filter by indexed productId
       const purchasedFilter = contractInstance.filters.ProductPurchased(prodId);
-      const purchasedEvents = await contractInstance.queryFilter(purchasedFilter, 0, 'latest');
+      const purchasedEvents = await contractInstance.queryFilter(purchasedFilter, fromBlock, 'latest');
 
       for (const event of purchasedEvents) {
         if ('args' in event) {
@@ -94,6 +105,11 @@ export default function ProductAuditTrail() {
 
       // Sort by block number
       allEvents.sort((a, b) => a.blockNumber - b.blockNumber);
+
+      if (allEvents.length === 0) {
+        setError(`No events found for Product ID ${prodId} in the last 50,000 blocks (~1-2 days). Product may be older or doesn't exist.`);
+      }
+
       setEvents(allEvents);
 
     } catch (err: any) {
@@ -166,7 +182,7 @@ function EventCard({ event, isLast }: { event: AuditEvent; isLast: boolean }) {
     switch (event.type) {
       case 'ProductRegistered':
         return <PackageIcon className="w-5 h-5 text-green-600" />;
-      case 'OwnershipTransferred':
+      case 'ProductOwnershipTransferred':
         return <ArrowRightLeft className="w-5 h-5 text-blue-600" />;
       case 'ProductPurchased':
         return <ShoppingBag className="w-5 h-5 text-purple-600" />;
@@ -177,7 +193,7 @@ function EventCard({ event, isLast }: { event: AuditEvent; isLast: boolean }) {
     switch (event.type) {
       case 'ProductRegistered':
         return 'bg-green-50 border-green-200';
-      case 'OwnershipTransferred':
+      case 'ProductOwnershipTransferred':
         return 'bg-blue-50 border-blue-200';
       case 'ProductPurchased':
         return 'bg-purple-50 border-purple-200';
@@ -202,7 +218,7 @@ function EventCard({ event, isLast }: { event: AuditEvent; isLast: boolean }) {
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-sm font-semibold text-gray-900">
                 {event.type === 'ProductRegistered' && 'Product Registered'}
-                {event.type === 'OwnershipTransferred' && 'Ownership Transferred'}
+                {event.type === 'ProductOwnershipTransferred' && 'Ownership Transferred'}
                 {event.type === 'ProductPurchased' && 'Product Purchased'}
               </h4>
               <div className="flex items-center text-xs text-gray-500">

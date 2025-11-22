@@ -57,9 +57,9 @@ contract SaadLone_SupplyChain is Ownable {
     }
 
     // Events
-    event ProductRegistered(uint256 productId, string name, address indexed owner);
-    event OwnershipTransferred(uint256 productId, address indexed from, address indexed to, uint256 timestamp);
-    event ProductPurchased(uint256 productId, address indexed buyer, uint256 timestamp);
+    event ProductRegistered(uint256 indexed productId, string name, address indexed owner);
+    event ProductOwnershipTransferred(uint256 indexed productId, address indexed from, address indexed to, uint256 timestamp);
+    event ProductPurchased(uint256 indexed productId, address indexed buyer, uint256 timestamp);
 
     // Role Management
     function registerRole(address _user, Role _role) public  onlyOwner {
@@ -89,7 +89,7 @@ contract SaadLone_SupplyChain is Ownable {
         require(p.currentOwner == msg.sender, "Only current owner can transfer ownership");
         p.currentOwner = _to;
         p.status = _status;
-        emit OwnershipTransferred(_productId, msg.sender, _to, block.timestamp);
+        emit ProductOwnershipTransferred(_productId, msg.sender, _to, block.timestamp);
     }
 
     // Manufacturer to Distributor
@@ -101,6 +101,10 @@ contract SaadLone_SupplyChain is Ownable {
     // Distributor to Retailer
 
     function receiverProductFromDistributor(uint256 _productId) public payable OnlyRole(Role.Retailer) {
+        // Check product is currently owned by a distributor
+        require(roles[products[_productId].currentOwner] == Role.Distributor, "Product must be owned by a distributor");
+        require(products[_productId].status == Status.InTransit, "Product must be in transit");
+
         //Calculate retailer payment
         uint256 totalPrice = productPrices[_productId] + shippingFee;
         require(msg.value >= totalPrice, "Insufficient payment");
@@ -124,6 +128,10 @@ contract SaadLone_SupplyChain is Ownable {
 
     // Retailer to Customer
     function purchaseProduct(uint256 _productId) public payable OnlyRole(Role.Customer) {
+        // Check product is currently owned by a retailer
+        require(roles[products[_productId].currentOwner] == Role.Retailer, "Product must be owned by a retailer");
+        require(products[_productId].status == Status.Delivered, "Product must be delivered to retailer");
+
         uint256 totalPrice = getTotalPrice(_productId);
         require(msg.value >= totalPrice, "Insufficient payment");
 
@@ -135,6 +143,9 @@ contract SaadLone_SupplyChain is Ownable {
     }
 
     function sellToCustomer(uint256 _productId, address _customer) public OnlyRole(Role.Retailer) {
+        // Check product is delivered to retailer
+        require(products[_productId].status == Status.Delivered, "Product must be delivered to retailer");
+        require(products[_productId].currentOwner == msg.sender, "You don't own this product");
         require(roles[_customer] == Role.Customer && customerPayments[_customer][_productId].paid, "Customer has not paid for the product");
 
         // Transfer ownership (no payment here, retailer withdraws later)

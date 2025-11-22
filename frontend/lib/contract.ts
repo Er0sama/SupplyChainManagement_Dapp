@@ -13,6 +13,7 @@
  */
 
 import { ethers } from 'ethers';
+import contractArtifact from './SaadLone_SupplyChain.json';
 
 // Extend Window interface to include ethereum
 declare global {
@@ -21,40 +22,8 @@ declare global {
   }
 }
 
-// Contract ABI - Complete ABI from compiled contract
-const CONTRACT_ABI = [
-  // Events
-  "event ProductRegistered(uint256 productId, string name, address indexed owner)",
-  "event OwnershipTransferred(uint256 indexed productId, address indexed from, address indexed to, uint256 timestamp)",
-  "event ProductPurchased(uint256 productId, address indexed buyer, uint256 timestamp)",
-
-  // Read functions
-  "function owner() view returns (address)",
-  "function roles(address) view returns (uint8)",
-  "function products(uint256) view returns (string name, string description, uint8 status, address currentOwner)",
-  "function productPrices(uint256) view returns (uint256)",
-  "function productManufacturers(uint256) view returns (address)",
-  "function shippingFee() view returns (uint256)",
-  "function retailerMargin() view returns (uint256)",
-  "function retailerPayments(address, uint256) view returns (uint256 amountPaid, bool paid)",
-  "function customerPayments(address, uint256) view returns (uint256 amountPaid, bool paid)",
-  "function userBalances(address, uint256) view returns (uint256)",
-  "function getTotalPrice(uint256 _productId) view returns (uint256)",
-  "function getProduct(uint256 _productId) view returns (tuple(string name, string description, uint8 status, address currentOwner))",
-  "function hasCustomerPaid(address _customer, uint256 _productId) view returns (bool)",
-
-  // Write functions
-  "function registerRole(address _user, uint8 _role)",
-  "function registerProduct(string memory _name, string memory _description, uint256 _price)",
-  "function deliverToDistributor(uint256 _productId, address _distributor)",
-  "function receiverProductFromDistributor(uint256 _productId) payable",
-  "function deliverToRetailer(uint256 _productId, address _retailer)",
-  "function purchaseProduct(uint256 _productId) payable",
-  "function sellToCustomer(uint256 _productId, address _customer)",
-  "function withdraw(uint256 _productId)",
-  "function renounceOwnership()",
-  "function transferOwnership(address newOwner)"
-];
+// Use the actual compiled ABI from the artifact
+const CONTRACT_ABI = contractArtifact.abi;
 
 // Network configuration
 const AMOY_CHAIN_ID = 80002;

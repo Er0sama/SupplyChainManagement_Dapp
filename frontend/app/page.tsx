@@ -15,6 +15,10 @@ import {
   Users
 } from 'lucide-react';
 import * as contract from '@/lib/contract';
+import ActionsPanel from '@/components/ActionsPanel';
+import ProductsPanel from '@/components/ProductsPanel';
+import BalancesPanel from '@/components/BalancesPanel';
+import ProductAuditTrail from '@/components/ProductAuditTrail';
 
 export default function Home() {
   const [walletAddress, setWalletAddress] = useState<string>('');
@@ -219,6 +223,24 @@ interface DashboardProps {
 
 function Dashboard({ walletAddress, userRole, isOwner, setError, setSuccess }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<'actions' | 'products' | 'balances' | 'audit'>('actions');
+  const [walletBalance, setWalletBalance] = useState<string>('0');
+
+  // Fetch wallet balance
+  useEffect(() => {
+    async function fetchBalance() {
+      try {
+        const { provider } = await contract.getProviderAndSigner();
+        const balance = await provider.getBalance(walletAddress);
+        setWalletBalance(contract.formatEther(balance));
+      } catch (error) {
+        console.error('Error fetching balance:', error);
+      }
+    }
+
+    if (walletAddress) {
+      fetchBalance();
+    }
+  }, [walletAddress]);
 
   return (
     <div className="space-y-6">
@@ -237,9 +259,9 @@ function Dashboard({ walletAddress, userRole, isOwner, setError, setSuccess }: D
           color="green"
         />
         <StatCard
-          icon={<Clock className="w-8 h-8 text-purple-600" />}
-          title="Status"
-          value="Connected"
+          icon={<Wallet className="w-8 h-8 text-purple-600" />}
+          title="Wallet Balance"
+          value={`${parseFloat(walletBalance).toFixed(4)} POL`}
           color="purple"
         />
       </div>
@@ -336,9 +358,4 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
   );
 }
 
-// Import the remaining panel components
-import ActionsPanel from '@/components/ActionsPanel';
-import ProductsPanel from '@/components/ProductsPanel';
-import BalancesPanel from '@/components/BalancesPanel';
-import ProductAuditTrail from '@/components/ProductAuditTrail';
 
