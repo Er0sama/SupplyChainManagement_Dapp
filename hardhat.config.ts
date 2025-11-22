@@ -1,6 +1,9 @@
+import "dotenv/config";
 import hardhatToolboxMochaEthersPlugin from "@nomicfoundation/hardhat-toolbox-mocha-ethers";
-import { configVariable, defineConfig } from "hardhat/config";
+import { defineConfig } from "hardhat/config";
 
+const AMOY_RPC_URL = process.env.AMOY_RPC_URL || "https://rpc-amoy.polygon.technology/";
+const AMOY_PRIVATE_KEY = process.env.AMOY_PRIVATE_KEY;
 
 export default defineConfig({
   plugins: [hardhatToolboxMochaEthersPlugin],
@@ -29,18 +32,14 @@ export default defineConfig({
       type: "edr-simulated",
       chainType: "op",
     },
-    sepolia: {
-      type: "http",
-      chainType: "l1",
-      url: configVariable("SEPOLIA_RPC_URL"),
-      accounts: [configVariable("SEPOLIA_PRIVATE_KEY")],
-    },
-    amoy: {
-      type: "http",
-      chainType: "l1",
-      url: configVariable("AMOY_RPC_URL"),
-      accounts: [configVariable("PRIVATE_KEY")],
-      chainId: 80002,
-    },
+    ...(AMOY_PRIVATE_KEY ? {
+      amoy: {
+        type: "http" as const,
+        chainType: "l1" as const,
+        url: AMOY_RPC_URL,
+        accounts: [AMOY_PRIVATE_KEY],
+        chainId: 80002,
+      },
+    } : {}),
   },
 });
